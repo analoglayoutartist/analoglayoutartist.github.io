@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analog Layout Artist</title>
+<meta name="claude:search" content="A free learning site for analog IC layout. It has short lessons on MIM and MOM capacitors, device matching, common-centroid layout and guard rings, an interactive common-centroid pattern builder that shows centroid offset, and flashcards. Styled like a chip layout editor with colored layers. Also known as an analog layout tutorial or analog layout cheat sheet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#home" aria-label="Analog Layout Artist home">
+      <svg viewBox="0 0 30 30" aria-hidden="true">
+        <rect x="3" y="6" width="24" height="18" rx="2" style="fill:var(--diff);fill-opacity:.2;stroke:var(--diff);stroke-width:2"/>
+        <rect x="9" y="2" width="4" height="26" style="fill:var(--a)"/>
+        <rect x="17" y="2" width="4" height="26" style="fill:var(--b)"/>
+      </svg>
+      Analog Layout Artist
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="#home" data-nav="home">Lessons</a>
+      <a href="#builder" data-nav="builder">Builder</a>
+      <a href="#flashcards" data-nav="flashcards">Flashcards</a>
+      <a href="#about" data-nav="about">About</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+<!-- HOME -->
+<section data-view="home">
+  <div class="hero">
+    <div class="wrap">
+      <div>
+        <h1>Learn analog layout by looking at it</h1>
+        <p class="lead">Short lessons, a pattern builder you can poke at, and flashcards. Free, no ads, no account.</p>
+        <div class="actions">
+          <a class="btn primary" href="#builder">Open the builder</a>
+          <a class="btn" href="#mim-vs-mom">Start with capacitors</a>
+        </div>
+      </div>
+      <div class="canvas">
+        <svg id="hero-svg" role="img" aria-label="Two rows of transistor fingers alternating A and B, with dummy devices at the ends. The circle and diamond marking the centroids sit on top of each other."></svg>
+        <div class="cap">4 + 4 units, 2 rows, with dummies. Both centroids coincide, so a linear gradient cancels.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap sec">
+    <h2>Lessons</h2>
+    <div class="grid">
+      <a class="card" href="#mim-vs-mom"><span class="k">01 · CAPACITORS</span><h3>MIM vs MOM capacitors</h3><p>Where the capacitance comes from, and when to use which.</p></a>
+      <a class="card" href="#matching"><span class="k">02 · MATCHING</span><h3>Why devices mismatch</h3><p>Random versus systematic error, and Pelgrom's law.</p></a>
+      <a class="card" href="#common-centroid"><span class="k">03 · PLACEMENT</span><h3>Common-centroid layout</h3><p>Cancel linear gradients by sharing a centre.</p></a>
+      <a class="card" href="#guard-rings"><span class="k">04 · ISOLATION</span><h3>Guard rings and taps</h3><p>Substrate noise, latch-up and how rings help.</p></a>
+      <a class="card" href="#lde"><span class="k">05 · LAYOUT EFFECTS</span><h3>LOD and WPE</h3><p>Why the same transistor behaves differently next to an edge.</p></a>
+      <a class="card" href="#antenna"><span class="k">06 · MANUFACTURING</span><h3>Antenna effect</h3><p>Plasma charge, the antenna ratio, diodes and jumpers.</p></a>
+      <a class="card" href="#electromigration"><span class="k">07 · RELIABILITY</span><h3>Electromigration</h3><p>How current wears out wires, and the four standard fixes.</p></a>
+      <a class="card" href="#self-heating"><span class="k">08 · RELIABILITY</span><h3>Self-heating</h3><p>Why FinFET heat ends up in your lowest metals.</p></a>
+      <a class="card" href="#miller-cap"><span class="k">09 · ROUTING</span><h3>Miller capacitance</h3><p>Keep input and output nets apart, and use the source as a shield.</p></a>
+    </div>
+  </div>
+
+  <div class="wrap sec" style="padding-top:0">
+    <h2>Practice</h2>
+    <div class="grid">
+      <a class="card" href="#builder"><span class="k">TOOL</span><h3>Common-centroid builder</h3><p>Pick unit counts and a pattern, then see where each centroid lands.</p></a>
+      <a class="card" href="#flashcards"><span class="k">REVIEW</span><h3>Flashcards</h3><p>Nineteen questions on capacitors, matching, isolation, reliability and verification.</p></a>
+    </div>
+  </div>
+
+  <div class="wrap sec" style="padding-top:0">
+    <h2>Planned</h2>
+    <ul class="planned">
+      <li>DRC and LVS errors and how to read them</li>
+      <li>ESD layout</li>
+      <li>Resistor layout and matching</li>
+      <li>Interview question bank</li>
+    </ul>
+  </div>
+</section>
+
+<!-- BUILDER -->
+<section data-view="builder" hidden>
+  <div class="wrap">
+    <div style="padding-top:36px">
+      <h1 style="font-size:clamp(2rem,6vw,3rem)">Common-centroid builder</h1>
+      <p style="color:var(--muted);max-width:60ch;margin-top:10px">Each box is one unit transistor finger. Blue is device A, red is device B, dashed boxes are dummies. The ring marks A's centroid and the diamond marks B's. When they sit on top of each other, a linear gradient affects both equally.</p>
+    </div>
+    <div class="tool">
+      <div class="panel">
+        <div class="field"><label for="in-a">Units of A</label><input id="in-a" type="number" min="1" max="16" value="4" inputmode="numeric"></div>
+        <div class="field"><label for="in-b">Units of B</label><input id="in-b" type="number" min="1" max="16" value="4" inputmode="numeric"></div>
+        <div class="field"><label for="in-rows">Rows</label>
+          <select id="in-rows"><option value="1">1 row</option><option value="2" selected>2 rows</option></select></div>
+        <div class="field"><label for="in-pattern">Pattern</label>
+          <select id="in-pattern">
+            <option value="clustered">Clustered</option>
+            <option value="interdigitated">Interdigitated</option>
+            <option value="common" selected>Common centroid</option>
+          </select></div>
+        <div class="field"><label><input id="in-dummy" type="checkbox" checked> Dummies at row ends</label></div>
+        <div class="field"><label for="in-grad">Gradient strength</label>
+          <input id="in-grad" type="range" min="0.05" max="1" step="0.05" value="0.2">
+          <div class="mono" id="out-grad" style="color:var(--muted)">0.20 % per pitch</div></div>
+        <div class="chips" aria-label="Presets">
+          <button type="button" class="chip" data-preset="4,4,2">1:1 pair</button>
+          <button type="button" class="chip" data-preset="2,6,2">1:3 mirror</button>
+          <button type="button" class="chip" data-preset="4,8,1">1:2 mirror</button>
+        </div>
+      </div>
+      <div>
+        <div class="canvas">
+          <svg id="b-svg" role="img" aria-label="Unit transistor fingers for devices A and B with centroid markers"></svg>
+          <div class="legend">
+            <span><span class="sw" style="background:var(--a)"></span>Device A</span>
+            <span><span class="sw" style="background:var(--b)"></span>Device B</span>
+            <span><span class="sw" style="background:var(--diff)"></span>Diffusion</span>
+            <span>○ A centroid</span><span>◇ B centroid</span>
+          </div>
+          <div class="pat" id="pat-text" style="white-space:pre"></div>
+        </div>
+        <div class="note" id="b-note" hidden></div>
+        <div class="metrics">
+          <div class="metric"><div class="n" id="m-sep">0.00</div><div class="l">CENTROID SEPARATION (PITCHES)</div></div>
+          <div class="metric"><div class="n" id="m-err">0.000 %</div><div class="l">RATIO ERROR AT THIS GRADIENT</div></div>
+          <div class="metric"><div class="n" id="m-ca">(0, 0)</div><div class="l">A CENTROID (COL, ROW)</div></div>
+          <div class="metric"><div class="n" id="m-cb">(0, 0)</div><div class="l">B CENTROID (COL, ROW)</div></div>
+        </div>
+        <div class="panel" style="margin-top:14px">
+          <h3 style="font-size:1rem">Same units, three patterns</h3>
+          <p style="color:var(--muted);font-size:.9rem;margin-bottom:4px">Centroid separation in unit pitches. Shorter is better.</p>
+          <div class="bars" id="compare"></div>
+        </div>
+        <p style="color:var(--muted);font-size:.88rem;margin-top:14px">This is a teaching model. It assumes a uniform linear gradient and ignores routing parasitics, stress and random mismatch. A real layout still needs the foundry rules and design manual.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FLASHCARDS -->
+<section data-view="flashcards" hidden>
+  <div class="wrap">
+    <div class="deck">
+      <h1 style="font-size:clamp(2rem,6vw,3rem);margin-bottom:18px">Flashcards</h1>
+      <button type="button" id="card" class="flash" aria-live="polite">
+        <div class="side">QUESTION</div>
+        <div class="txt"></div>
+      </button>
+      <div class="deckbar">
+        <span class="prog" id="prog">1 / 19</span>
+        <span style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn" id="c-prev">Back</button>
+          <button type="button" class="btn" id="c-shuf">Shuffle</button>
+          <button type="button" class="btn primary" id="c-next">Next</button>
+        </span>
+      </div>
+      <p class="mono" style="color:var(--muted);margin-top:14px;font-size:.8rem">Tap the card to flip it. Left and right arrow keys move between cards.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ABOUT -->
+<section data-view="about" hidden>
+  <div class="wrap"><article class="prose">
+    <h1>About</h1>
+    <p class="one">Analog Layout Artist is a free place to learn how analog IC layout works, one topic at a time.</p>
+
+    <h2>What is here</h2>
+    <ul>
+      <li>Short lessons on capacitors, matching, common-centroid placement, guard rings, layout-dependent effects, antenna effect, electromigration, self-heating and Miller capacitance.</li>
+      <li>A builder that shows how unit placement moves the centroid of each device.</li>
+      <li>Flashcards for quick review.</li>
+    </ul>
+
+    <h2>Who it is for</h2>
+    <p>Electronics and VLSI students, and engineers moving into analog layout, who want the ideas explained plainly before they meet them in a design manual.</p>
+
+    <h2>A note on accuracy</h2>
+    <p>The lessons explain general concepts. They do not use numbers from any foundry's design manual, and the real rules differ between processes. Always follow your own foundry's documentation. If you spot a mistake, please tell me so I can fix it.</p>
+
+    <h2>Rights</h2>
+    <p>© 2026 Analog Layout Artist. All rights reserved.</p>
+    <div class="pager"><a class="btn" href="#home">Back to lessons</a></div>
+  </article></div>
+</section>
+
+<!-- LESSON: MIM vs MOM -->
+<section data-view="mim-vs-mom" hidden>
+  <div class="wrap"><article class="prose">
+    <p class="mono" style="color:var(--muted)">LESSON 01</p>
+    <h1>MIM vs MOM capacitors</h1>
+    <p class="one">Both are capacitors built from the metal stack. They differ in where the capacitance comes from.</p>
+
+    <h2>MIM: metal, insulator, metal</h2>
+    <p>A MIM capacitor is a parallel-plate capacitor. A thin, dedicated dielectric sits between two metal plates, usually in the upper metal layers. Because the dielectric is thin and has a high dielectric constant, the capacitance per area is high. The cost is extra masks and process steps.</p>
+    <div class="formula">C = ε · A / d</div>
+
+    <h2>MOM: metal, oxide, metal</h2>
+    <p>A MOM capacitor uses interdigitated metal fingers. The dielectric is the ordinary inter-metal oxide, so it needs no extra mask. Most of the capacitance is sidewall coupling between neighbouring fingers, with extra coupling between stacked layers.</p>
+
+    <h2>MOS capacitor</h2>
+    <p>A transistor with its source and drain tied together. The thin gate oxide gives high density, but the value shifts with voltage and the gate leaks. It is common for decoupling and rare for precision nodes.</p>
+
+    <div class="scroll"><table>
+      <thead><tr><th></th><th>MIM</th><th>MOM</th><th>MOS</th></tr></thead>
+      <tbody>
+        <tr><th>Extra mask</th><td>Yes</td><td>No</td><td>No</td></tr>
+        <tr><th>Where</th><td>Upper metals</td><td>Standard metal layers</td><td>Active area</td></tr>
+        <tr><th>Density</th><td>High</td><td>Lower, improves with tight spacing and more layers</td><td>High</td></tr>
+        <tr><th>Voltage dependence</th><td>Low</td><td>Low</td><td>Strong</td></tr>
+        <tr><th>Leakage</th><td>Low</td><td>Low</td><td>Gate leakage</td></tr>
+        <tr><th>Typical use</th><td>Precision and RF</td><td>Mixed-signal arrays, DACs</td><td>Decoupling</td></tr>
+      </tbody>
+    </table></div>
+    <div class="note">The table is qualitative. Densities, accuracy and available layers differ by process, so read your PDK's capacitor models and design manual before choosing.</div>
+
+    <h2>Layout habits</h2>
+    <ul>
+      <li>Build arrays from identical unit capacitors and match by counting units.</li>
+      <li>Put dummy units around the array so the edge units see the same surroundings.</li>
+      <li>For a MIM, the bottom plate has the larger parasitic capacitance to the substrate. Connect it to the quieter node where you can.</li>
+      <li>MOM values depend on metal spacing. Keep routing symmetric and keep other signals away from the fingers.</li>
+    </ul>
+    <div class="pager"><a class="btn" href="#home">All lessons</a><a class="btn primary" href="#matching">Next: matching</a></div>
+  </article></div>
+</section>
+
+<!-- LESSON: Matching -->
+<section data-view="matching" hidden>
+  <div class="wrap"><article class="prose">
+    <p class="mono" style="color:var(--muted)">LESSON 02</p>
+    <h1>Why devices mismatch</h1>
+    <p class="one">Two identical drawn devices never behave identically. Good layout keeps the difference small.</p>
+
+    <h2>Random mismatch</h2>
+    <p>Dopant atoms and edge roughness vary from device to device. Larger devices average over more of them. Pelgrom's law describes this:</p>
+    <div class="formula">σ(ΔVT) = A_VT / √(W · L)</div>
+    <p>Quadruple the area and the random mismatch halves. This is the main reason matched input pairs are drawn large.</p>
+
+    <h2>Systematic mismatch</h2>
+    <p>These errors have a cause you can see in the layout:</p>
+    <ul>
+      <li>Process gradients across the die, such as oxide thickness or doping.</li>
+      <li>Different neighbours, which change etching and stress at the edges.</li>
+      <li>Different orientation or current direction.</li>
+      <li>Unequal routing resistance and capacitance.</li>
+    </ul>
+
+    <h2>What to do about it</h2>
+    <ol>
+      <li>Use unit devices and match ratios by counting units.</li>
+      <li>Keep matched devices close, in the same orientation, with current flowing the same way.</li>
+      <li>Add dummies so the outer devices have the same neighbourhood.</li>
+      <li>Use common-centroid placement to cancel linear gradients.</li>
+      <li>Route matched nets with equal length, width and surroundings.</li>
+    </ol>
+    <h2>Interdigitated or common centroid?</h2>
+    <p>Interdigitation alternates the units, as in A B A B. Common centroid mirrors them, as in A B B A. The difference matters:</p>
+    <ul>
+      <li><strong>A B B A:</strong> A sits at positions 1 and 4, B at 2 and 3. Both average to 2.5, so a linear gradient cancels.</li>
+      <li><strong>A B A B:</strong> A averages to 2 and B to 3. They are a full pitch apart, so a linear gradient does not cancel. It is still better than clustering, and it keeps the two devices close and in the same environment.</li>
+    </ul>
+    <p>Differential pairs and resistors are often interdigitated or arranged ABBA. Current mirrors usually get a full common-centroid arrangement. The builder shows the difference in numbers.</p>
+    <div class="note">Layout cannot remove random mismatch. Only device area reduces it, so that is a decision shared with the circuit designer.</div>
+    <div class="pager"><a class="btn" href="#mim-vs-mom">Back</a><a class="btn primary" href="#common-centroid">Next: common centroid</a></div>
+  </article></div>
+</section>
+
+<!-- LESSON: Common centroid -->
+<section data-view="common-centroid" hidden>
+  <div class="wrap"><article class="prose">
+    <p class="mono" style="color:var(--muted)">LESSON 03</p>
+    <h1>Common-centroid layout</h1>
+    <p class="one">Arrange the devices so each one's average position is the same point.</p>
+
+    <h2>The idea</h2>
+    <p>Imagine a parameter that rises steadily from left to right across the die. If device A sits on the left and device B on the right, B is slightly different from A. If both devices are spread so that their average position is the same, the rise averages out and the error cancels.</p>
+    <div class="formula">A B B A &nbsp;→&nbsp; centroid of A = centroid of B</div>
+    <p>With A in positions 1 and 4, and B in positions 2 and 3, both average to 2.5. A row that reads the same forwards and backwards always has this property.</p>
+
+    <h2>Two rows</h2>
+    <p>A gradient can run in any direction. Putting the second row in reverse order makes the layout point-symmetric, so the centroids also match vertically.</p>
+
+    <h2>Limits</h2>
+    <ul>
+      <li>It cancels linear gradients. Curved gradients and random mismatch remain.</li>
+      <li>Routing can break the symmetry. Equal wiring to each device matters as much as placement.</li>
+      <li>It needs even unit counts for a perfectly symmetric result.</li>
+    </ul>
+    <div class="note">Try it: set A to 4 and B to 4 in the builder, then switch between clustered, interdigitated and common centroid and watch the separation.</div>
+    <div class="pager"><a class="btn" href="#matching">Back</a><a class="btn primary" href="#builder">Open the builder</a></div>
+    <div class="pager" style="margin-top:0"><span></span><a class="btn" href="#guard-rings">Next: guard rings</a></div>
+  </article></div>
+</section>
+
+<!-- LESSON: Guard rings -->
+<section data-view="guard-rings" hidden>
+  <div class="wrap"><article class="prose">
+    <p class="mono" style="color:var(--muted)">LESSON 04</p>
+    <h1>Guard rings and taps</h1>
+    <p class="one">A ring of substrate or well contacts that gives stray carriers somewhere safe to go.</p>
+
+    <div class="fig">
+      <svg viewBox="0 0 220 150" role="img" aria-label="Top view of a transistor surrounded by a ring of substrate contacts">
+        <rect x="8" y="8" width="204" height="134" rx="4" style="fill:var(--well);fill-opacity:.12;stroke:var(--well);stroke-width:1.5;stroke-dasharray:5 3"/>
+        <path fill-rule="evenodd" d="M20 20 H200 V130 H20 Z M36 36 V114 H184 V36 Z" style="fill:var(--b);fill-opacity:.7"/>
+        <rect x="64" y="50" width="92" height="50" rx="3" style="fill:var(--diff);fill-opacity:.25;stroke:var(--diff);stroke-width:1.5"/>
+        <rect x="106" y="42" width="8" height="66" style="fill:var(--a)"/>
+        <text x="28" y="13" style="fill:var(--muted);font:500 8px IBM Plex Mono,monospace">N-WELL</text>
+        <text x="40" y="132" style="fill:var(--muted);font:500 8px IBM Plex Mono,monospace">TAP RING</text>
+      </svg>
+      <div class="cap">Simplified top view. Not to scale and not tied to any process.</div>
+    </div>
+
+    <h2>What it does</h2>
+    <ul>
+      <li><strong>Lower resistance.</strong> The ring ties the local substrate or well firmly to ground or the supply.</li>
+      <li><strong>Noise.</strong> It gives noise currents a path, so less of it reaches sensitive devices. A common use is a ring around analog blocks next to digital logic.</li>
+      <li><strong>Latch-up.</strong> It lowers the resistances that can turn on the parasitic thyristor between the PMOS and NMOS.</li>
+    </ul>
+
+    <h2>Basic rules</h2>
+    <ul>
+      <li>NMOS sits in the substrate, so its ring is a P+ tap tied to ground.</li>
+      <li>PMOS sits in an N-well, so its ring is an N+ tap tied to the supply.</li>
+      <li>Use many contacts and wide metal on the ring. A thin ring with few contacts helps little.</li>
+      <li>Keep the ring continuous where you can, and keep digital ground and analog ground paths separate.</li>
+    </ul>
+    <div class="note">How much a ring helps depends on the process and on whether deep N-well isolation is available. Follow the foundry's latch-up and isolation rules first.</div>
+    <div class="pager"><a class="btn" href="#common-centroid">Back</a><a class="btn primary" href="#lde">Next: layout-dependent effects</a></div>
+  </article></div>
+</section>
+
+
+<!-- LESSON: Layout-dependent effects -->
+<section data-view="lde" hidden>
+  <div class="wrap"><article class="prose">
+    <p class="mono" style="color:var(--muted)">LESSON 05</p>
+    <h1>Layout-dependent effects: LOD and WPE</h1>
+    <p class="one">The same drawn transistor behaves differently depending on what sits next to it.</p>
+
+    <h2>LOD: length of diffusion</h2>
+    <p>Shallow trench isolation (STI) pushes mechanical stress into the active area. Stress changes mobility, saturation velocity and threshold voltage. How much stress a transistor feels depends on how much diffusion lies to its left and right. Models call these distances SA and SB.</p>
+    <p>Two matched devices with different SA and SB carry different currents, even when their W and L are identical.</p>
+
+    <h2>WPE: well proximity effect</h2>
+    <p>When a well is implanted, some ions scatter off the edge of the photoresist and land in the silicon close to the well edge. That raises the doping near the edge, which shifts the threshold voltage. The shift fades with distance from the edge.</p>
+    <p>You see it wherever a well is implanted. It is most often discussed for PMOS in an N-well, and it also affects NMOS in a separate P-well, such as one inside a deep N-well.</p>
+
+    <div class="scroll"><table>
+      <thead><tr><th></th><th>LOD</th><th>WPE</th></tr></thead>
+      <tbody>
+        <tr><th>Cause</th><td>STI stress near the diffusion edge</td><td>Scattered implant ions near the well edge</td></tr>
+        <tr><th>Changes</th><td>Mobility, velocity saturation, Vt</td><td>Doping, so Vt</td></tr>
+        <tr><th>Depends on</th><td>Distance to the diffusion ends (SA, SB)</td><td>Distance to the well edge</td></tr>
+        <tr><th>Still applies in FinFET</th><td>Yes</td><td>Yes</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2>What to do</h2>
+    <ul>
+      <li>Give critical devices, such as differential pairs, current mirrors and diode-connected devices, equal and generous spacing to the diffusion ends and to the well edge.</li>
+      <li>Add dummy devices at the ends. One row of dummies handles both effects, because it moves the real devices away from the diffusion end and the well edge.</li>
+      <li>Check the foundry's design manual for the distance. A spacing around half a micron to a micron is common, but it differs between processes.</li>
+    </ul>
+    <div class="note">A third effect, OSE (oxide spacing effect), depends on the spacing between neighbouring diffusions. Equal spacing around matched devices handles it too.</div>
+    <div class="pager"><a class="btn" href="#guard-rings">Back</a><a class="btn primary" href="#antenna">Next: antenna effect</a></div>
+  </article></div>
+</section>
+
+<!-- LESSON: Antenna -->
+<section data-view="antenna" hidden>
+  <div class="wrap"><article class="prose">
+    <p class="mono" style="color:var(--muted)">LESSON 06</p>
+    <h1>Antenna effect</h1>
+    <p class="one">Plasma etching can charge a wire enough to damage the gate oxide it connects to.</p>
+
+    <h2>What happens</h2>
+    <p>Metal and poly are patterned with plasma etching, and the plasma leaves charge on whatever conductor is being etched. If that conductor connects to a transistor gate and has no other path to the substrate yet, the charge can only escape through the thin gate oxide. The result is a shifted threshold voltage, and in the worst case a broken-down oxide. The long wire collecting charge is the "antenna".</p>
+    <p>It is a manufacturing and yield issue, and it also hurts reliability, since a partly damaged oxide can pass testing and fail later.</p>
+
+    <h2>The antenna ratio</h2>
+    <div class="formula">ratio = conductor area connected to the gate / gate area</div>
+    <p>The foundry sets a limit per layer. If the ratio is above the limit, antenna DRC flags it and you must fix it.</p>
+
+    <h2>Two standard fixes</h2>
+    <div class="fig">
+      <svg viewBox="0 0 300 262" role="img" aria-label="Top panel: a metal wire joined to a poly gate with a diode to the substrate. Bottom panel: a metal wire broken and bridged through a higher metal layer.">
+        <text x="10" y="14" style="fill:var(--muted);font:600 11px IBM Plex Mono,monospace">ANTENNA DIODE</text>
+        <rect x="10" y="22" width="280" height="16" style="fill:var(--a)"/>
+        <text x="16" y="34" style="fill:#fff;font:600 10px IBM Plex Mono,monospace">M1</text>
+        <rect x="150" y="38" width="10" height="26" style="fill:var(--ink);fill-opacity:.75"/>
+        <rect x="115" y="64" width="80" height="18" style="fill:var(--well)"/>
+        <text x="124" y="77" style="font:600 10px IBM Plex Mono,monospace;fill:#fff">POLY GATE</text>
+        <path d="M45 38 V50 M35 50 H55 M45 50 L35 62 H55 Z M35 66 H55" style="fill:none;stroke:var(--ink);stroke-width:2"/>
+        <text x="10" y="98" style="fill:var(--muted);font:500 10px IBM Plex Mono,monospace">reverse-biased diode to substrate</text>
+
+        <text x="10" y="134" style="fill:var(--muted);font:600 11px IBM Plex Mono,monospace">METAL JUMPER</text>
+        <rect x="70" y="142" width="220" height="16" style="fill:var(--diff)"/>
+        <text x="76" y="154" style="fill:#fff;font:600 10px IBM Plex Mono,monospace">M2</text>
+        <rect x="10" y="172" width="120" height="16" style="fill:var(--a)"/>
+        <text x="16" y="184" style="fill:#fff;font:600 10px IBM Plex Mono,monospace">M1 long wire</text>
+        <rect x="210" y="172" width="80" height="16" style="fill:var(--a)"/>
+        <text x="216" y="184" style="fill:#fff;font:600 10px IBM Plex Mono,monospace">M1</text>
+        <rect x="100" y="158" width="10" height="14" style="fill:var(--ink)"/>
+        <rect x="240" y="158" width="10" height="14" style="fill:var(--ink)"/>
+        <rect x="240" y="188" width="10" height="14" style="fill:var(--ink);fill-opacity:.75"/>
+        <rect x="205" y="202" width="80" height="18" style="fill:var(--well)"/>
+        <text x="214" y="215" style="font:600 10px IBM Plex Mono,monospace;fill:#fff">POLY GATE</text>
+        <text x="10" y="240" style="fill:var(--muted);font:500 10px IBM Plex Mono,monospace">long piece is not joined to the gate</text>
+        <text x="10" y="254" style="fill:var(--muted);font:500 10px IBM Plex Mono,monospace">while M1 is being etched</text>
+      </svg>
+      <div class="cap">Simplified. Real rules count each layer's area as it is built.</div>
+    </div>
+    <ol>
+      <li><strong>Antenna diode.</strong> A reverse-biased diode to the substrate near the gate gives the charge a safe path. It adds a little capacitance, so avoid it on high-speed nets.</li>
+      <li><strong>Jumper.</strong> Break the wire and bridge the gap on a higher metal. While the lower metal is etched, the long piece is not yet connected to the gate.</li>
+    </ol>
+    <div class="note">A third option is to reduce the ratio by re-routing, for example by making the gate-connected wire shorter on the lower layers.</div>
+    <div class="pager"><a class="btn" href="#lde">Back</a><a class="btn primary" href="#electromigration">Next: electromigration</a></div>
+  </article></div>
+</section>
+
+<!-- LESSON: Electromigration -->
+<section data-view="electromigration" hidden>
+  <div class="wrap"><article class="prose">
+    <p class="mono" style="color:var(--muted)">LESSON 07</p>
+    <h1>Electromigration</h1>
+    <p class="one">Current slowly moves metal atoms, and the wire eventually opens or shorts.</p>
+
+    <h2>What happens</h2>
+    <p>Electrons flowing through a wire push on the metal atoms. Over time, atoms pile up in one place and leave a gap in another. A gap is a void, and a void can become an open circuit. A pile-up can grow into a neighbouring wire and cause a short.</p>
+    <p>It is slow. A chip can work for years before it fails, so it shows up as a reliability problem, not a test failure. Foundries rate wires for a target lifetime at a given temperature (often around ten years), and keeping the layout within those current limits is the layout engineer's job.</p>
+    <p>Higher current density and higher temperature both speed it up.</p>
+
+    <h2>Fixes</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Fix</th><th>How it helps</th><th>Cost</th></tr></thead>
+      <tbody>
+        <tr><th>Widen the wire</th><td>Lower current density</td><td>Uses routing space</td></tr>
+        <tr><th>More vias</th><td>Vias fail too, so spread the current across more of them</td><td>Uses area</td></tr>
+        <tr><th>Via stacking</th><td>Carries current straight between layers through vias, so a narrow metal segment is not the limit</td><td>Blocks routing tracks on the layers it crosses</td></tr>
+        <tr><th>Shorten the wire</th><td>Very short wires tolerate more current because of the Blech effect</td><td>Needs placement changes</td></tr>
+      </tbody>
+    </table></div>
+    <div class="note">Current limits depend on the layer, the width, the temperature and whether the current is DC, average or peak. Use the numbers in your foundry's manual.</div>
+    <div class="pager"><a class="btn" href="#antenna">Back</a><a class="btn primary" href="#self-heating">Next: self heating</a></div>
+  </article></div>
+</section>
+
+<!-- LESSON: Self heating -->
+<section data-view="self-heating" hidden>
+  <div class="wrap"><article class="prose">
+    <p class="mono" style="color:var(--muted)">LESSON 08</p>
+    <h1>Self-heating effect</h1>
+    <p class="one">As devices got smaller, the heat they make has fewer ways out.</p>
+
+    <h2>What happens</h2>
+    <p>Current in the channel produces heat. In a planar transistor, heat spreads down into the bulk silicon through a large area. In a FinFET, the channel is a thin fin standing on the substrate, and in a gate-all-around device it is thinner still. The thin structure has little silicon to carry heat away, and the surrounding oxides conduct heat poorly. Much of the heat instead travels up through the contacts and the first metal layers.</p>
+    <p>The effect is stronger on SOI than on bulk, because the buried oxide blocks the downward path.</p>
+
+    <h2>Why it matters for layout</h2>
+    <ul>
+      <li>A hotter device ages faster. Hot-carrier injection, bias temperature instability and dielectric breakdown all speed up with temperature.</li>
+      <li>The lowest metals connected to the diffusion get the most heat, and heat raises electromigration risk.</li>
+    </ul>
+
+    <h2>What to do</h2>
+    <ul>
+      <li>Avoid minimum-width wires on the first metals near the diffusion.</li>
+      <li>Leave margin for self-heating in your electromigration checks, as your foundry's guidelines say.</li>
+      <li>Take extra care with devices that switch fast or carry high current, such as clock paths.</li>
+    </ul>
+    <div class="pager"><a class="btn" href="#electromigration">Back</a><a class="btn primary" href="#miller-cap">Next: Miller capacitance</a></div>
+  </article></div>
+</section>
+
+<!-- LESSON: Miller capacitance -->
+<section data-view="miller-cap" hidden>
+  <div class="wrap"><article class="prose">
+    <p class="mono" style="color:var(--muted)">LESSON 09</p>
+    <h1>Routing and Miller capacitance</h1>
+    <p class="one">A small capacitor between an amplifier's input and output looks much larger from the input.</p>
+
+    <h2>The effect</h2>
+    <p>In an inverting amplifier, any capacitance between the input and the output is multiplied by the stage gain:</p>
+    <div class="formula">C_miller ≈ C · (1 + |Av|)</div>
+    <p>A few femtofarads of layout capacitance between a gate net and a drain net can therefore reduce bandwidth far more than the same capacitance to ground would.</p>
+
+    <h2>Routing habits</h2>
+    <ul>
+      <li>Keep the input (gate) net and the output (drain) net apart. Do not run them side by side or one directly over the other.</li>
+      <li>If they must pass each other, put the source net between them. The source is an AC ground, so it works as a shield.</li>
+      <li>Stack vias to take a net straight up instead of running long parallel pieces on several layers. This reduces overlap with neighbouring nets and also helps current capacity.</li>
+    </ul>
+
+    <h2>The trade-off</h2>
+    <p>Via stacks block routing tracks on every layer they cross. In circuits with many digital connections you cannot use them everywhere, so use them on the sensitive nets first.</p>
+    <div class="pager"><a class="btn" href="#self-heating">Back</a><a class="btn primary" href="#flashcards">Review with flashcards</a></div>
+  </article></div>
+</section>
+
+</main>
+
+<footer class="foot"><div class="wrap">© 2026 Analog Layout Artist. All rights reserved. Free, no ads. Draft v1: check values against your own PDK and design manual.</div></footer>
+
+<script src="app.js"></script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
