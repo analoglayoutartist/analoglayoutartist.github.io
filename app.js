@@ -225,7 +225,7 @@
     ['Where should the bottom plate of a MIM capacitor go in the circuit?', 'Usually to the quieter, lower-impedance node. The bottom plate has the larger parasitic capacitance to the substrate.'],
     ['What do SA and SB describe in LOD?', 'The distances from the gate to the diffusion edge on each side. STI stress depends on them, so matched devices need equal SA and SB.'],
     ['What causes the well proximity effect?', 'Implant ions scatter off the edge of the resist and raise the doping near the well edge. That shifts Vt for devices close to the edge.'],
-    ['Why do end dummies help with both LOD and WPE?', 'They move the real devices away from the diffusion end and the well edge. WPE reaches further than LOD, so one dummy may not be enough: check the well distance too.'],
+    ['Why do end dummies help with both LOD and WPE?', 'They move the real devices away from the diffusion end and the well edge. One dummy may not be enough for either effect, so check SA, SB and the well distance after extraction.'],
     ['Why avoid antenna diodes on high-speed nets?', 'The diode adds capacitance to the net. A jumper to a higher metal fixes the ratio without that load.'],
     ['What does the Blech effect say about electromigration?', 'Very short wires, below a critical length for a given current density, tolerate more current, so shortening a wire can fix a violation.'],
     ['What is the Miller effect on a layout parasitic?', 'A capacitor between an amplifier\'s input and output looks larger by about (1 + gain) from the input, so it hurts bandwidth. Keep gate and drain nets apart.'],
@@ -253,6 +253,13 @@
     ['Why add your own metal after excluding automatic fill near a clock?', 'The excluded strip can fail minimum density. Your own symmetric, grounded metal meets density and loads both sides equally.'],
     ['In a half-rate transmitter, what does a duty-cycle error do?', 'It makes alternate bits longer and shorter, so it turns directly into jitter at the output.'],
     ['How do you get matched clocks out of a 2 x 2 ring?', 'Buffer each stage, bring all outputs to the centre over equal wires, buffer again, and leave as one bundle.'],
+    ['What is the difference between positive and negative photoresist?', 'Positive resist washes away where light hits it. Negative resist stays where light hits it.'],
+    ['Why is dry etching used for small features?', 'It removes material mainly straight down. Wet etching also cuts sideways under the mask.'],
+    ['In ion implantation, what do energy and dose control?', 'Energy controls the depth. Dose controls the amount of dopant.'],
+    ['Why is copper made by damascene and not by etching?', 'Copper does not etch well in plasma. So the trench is cut in the insulator, filled with copper and polished.'],
+    ['What makes dual damascene different from single?', 'The via and the wire are filled and polished together, with no barrier between them.'],
+    ['What is the effective width of a FinFET?', 'Number of fins × (2 × fin height + fin thickness). It comes in whole fins.'],
+    ['How is a nanosheet channel released?', 'A selective etch removes the SiGe layers and leaves the silicon sheets, so the gate can surround them.'],
     ['What are the five blocks of a charge-pump PLL?', 'Phase-frequency detector, charge pump, loop filter, VCO and divider.'],
     ['What causes reference spurs in a PLL?', 'A correction that repeats every reference cycle, from UP/DN current mismatch, leakage on the control node, or coupling into it.'],
     ['Which ground should a PLL loop filter use?', 'The same reference as the VCO control input. Any difference between the two acts as control voltage noise.']
@@ -338,12 +345,77 @@
     s += tx(X0, 178, wfmt(p.min)) + tx(X1, 178, wfmt(p.max), 'end') + tx(px(Math.sqrt(p.min * p.max)), 178, wfmt(Math.sqrt(p.min * p.max))) + tx((X0 + X1) / 2, 194, 'width (µm), green: suggested to best') + tx(X0 - 4, Y1 + 8, wfmt(top), 'end') + tx(X0 - 4, Y0, '0', 'end') + tx(X0 - 4, 90, 'ps', 'end');
     $('w-svg').innerHTML = s;
   }
+  // Edge density demo: n full-length lines in a 10 x 10 um window.
+  function drawEdge() {
+    var n = +$('ed-n').value, a = +$('ed-a').value, w = a / 10 / n, p = 10 / n, s = '<rect x="10" y="10" width="180" height="180" style="fill:var(--panel);stroke:var(--ink);stroke-width:1.5"/>', i, x;
+    for (i = 0; i < n; i++) { x = 10 + 18 * (i * p + (p - w) / 2); s += '<rect x="' + x + '" y="10" width="' + 18 * w + '" height="180" style="fill:var(--a);fill-opacity:.45"/><path d="M' + x + ' 10V190M' + (x + 18 * w) + ' 10V190" style="stroke:var(--b);stroke-width:' + (n > 10 ? 1 : 2) + '"/>'; }
+    $('ed-svg').innerHTML = s; $('ed-nv').textContent = n; $('ed-av').textContent = a + '%';
+    $('ed-ad').textContent = a + '%'; $('ed-ed').textContent = (n * 0.2).toFixed(1);
+    $('ed-say').textContent = n + (n > 1 ? ' lines' : ' line') + ' of ' + w.toFixed(2) + ' µm: ' + 2 * n + ' edges × 10 µm = ' + 20 * n + ' µm of edge';
+  }
+  // CMP animation: the same layout without and with dummy fill.
+  var CM = { t: 0, on: true, last: 0, seen: false, step: -1 }, CM_T = [0, 3.5, 7, 13, 19];
+  var CM_SAY = ['Step 1. Trenches are etched into the oxide. On the left the wires are dense. On the right there is empty space, or dummy fill.',
+    'Step 2. Copper is deposited everywhere. It fills the trenches and leaves extra copper on top.',
+    'Step 3. The pad polishes the extra copper away. Without fill, the dense area keeps wearing down while the solid oxide barely moves. With fill, both sides wear alike.',
+    'Step 4. The next layer copies the surface below it. Without fill it sags, and the next pattern is out of focus there. With fill it is flat.'];
+  function drawCmp() {
+    var t = CM.t, k = t < CM_T[1] ? 0 : t < CM_T[2] ? 1 : t < CM_T[3] ? 2 : 3;
+    var ease = function (a, d) { var x = Math.max(0, Math.min(1, (t - a) / d)); return x * x * (3 - 2 * x); };
+    var etch = ease(0.4, 2), cu = ease(CM_T[1], 2), pol = ease(CM_T[2], 4.5), nxt = ease(CM_T[3], 2), out = '';
+    var tx = function (x, y, s, c, a) { return '<text x="' + x + '" y="' + y + '" class="t' + (c ? ' b' : '') + '"' + (a ? ' style="fill:var(--' + a + ')"' : '') + '>' + s + '</text>'; };
+    [0, 1].forEach(function (fill) {
+      var y0 = fill ? 134 : 4, top = y0 + 46, bot = y0 + 104, pts = [], x, i, s = '';
+      var final = function (x) { if (fill) return 3; var e = Math.max(0, Math.min(1, (x - 118) / 44)); return 13 * (1 - e * e * (3 - 2 * e)); };
+      var surf = function (x) { return top - 14 * cu + (14 * cu + final(x)) * pol; };
+      for (x = 10; x <= 290; x += 4) pts.push(x + ' ' + surf(x).toFixed(2));
+      s += '<clipPath id="cm-c' + fill + '"><path d="M10 ' + bot + 'L' + pts.join('L') + 'L290 ' + bot + 'Z"/></clipPath><g clip-path="url(#cm-c' + fill + ')">';
+      s += '<rect x="10" y="' + top + '" width="280" height="' + (bot - top) + '" style="fill:var(--line)"/><rect x="10" y="' + (top - 14) + '" width="280" height="14" style="fill:var(--well)"/>';
+      for (i = 0; i < (fill ? 22 : 9); i++) s += '<rect x="' + (18 + i * 12) + '" y="' + top + '" width="8" height="' + 28 * etch + '" style="fill:var(--' + (cu < 0.02 ? 'panel' : i > 8 ? 'muted' : 'well') + ')"/>';
+      s += '</g>';
+      if (nxt > 0) {
+        var up = pts.map(function (p) { var q = p.split(' '); return q[0] + ' ' + (q[1] - 15 * nxt).toFixed(2); });
+        s += '<path d="M' + pts.join('L') + 'L' + up.slice().reverse().join('L') + 'Z" style="fill:var(--diff);fill-opacity:.35"/><path d="M' + up.join('L') + '" style="fill:none;stroke:var(--diff);stroke-width:2"/>';
+        if (nxt === 1) {
+          var f = surf(286) - 15; s += '<path d="M10 ' + f + 'H290" style="stroke:var(--' + (fill ? 'ink' : 'b') + ');stroke-width:1.3;stroke-dasharray:5 3"/>';
+          s += fill ? tx(10, f - 8, 'surface stays in focus') : tx(10, f - 8, 'out of focus here', 1, 'b') + tx(196, f - 8, 'focus height');
+        }
+      }
+      if (k === 2 && pol < 1) { var py = surf(286) - 11; s += '<rect x="' + (22 + 12 * Math.sin(t * 5)) + '" y="' + py + '" width="256" height="10" rx="3" style="fill:var(--ink)"/>' + tx(112, py - 4, 'polishing pad'); }
+      s += tx(10, y0 + 10, fill ? 'WITH DUMMY FILL' : 'WITHOUT FILL', 1) + tx(40, bot + 13, 'dense wires') + tx(190, bot + 13, fill ? 'dummy fill' : 'empty area');
+      out += s;
+    });
+    $('cm-svg').innerHTML = out;
+    if (k !== CM.step) { CM.step = k; $('cm-say').textContent = CM_SAY[k]; document.querySelectorAll('[data-cm]').forEach(function (b) { b.setAttribute('aria-pressed', +b.dataset.cm === k); }); }
+  }
+  function cmpTick(now) {
+    CM.raf = 0; if (!CM.on || !CM.seen) return;
+    CM.t = (CM.t + Math.min(0.1, (now - CM.last) / 1000)) % CM_T[4]; CM.last = now; drawCmp(); CM.raf = requestAnimationFrame(cmpTick);
+  }
+  function cmpRun() { $('cm-play').textContent = CM.on ? 'Pause' : 'Play'; if (CM.on && CM.seen && !CM.raf) { CM.last = performance.now(); CM.raf = requestAnimationFrame(cmpTick); } }
+  function initCmp() {
+    var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (still) { CM.on = false; CM.t = CM_T[4] - 0.1; }
+    $('cm-play').onclick = function () { CM.on = !CM.on; cmpRun(); };
+    // A step button jumps to the finished state of that step and pauses.
+    document.querySelectorAll('[data-cm]').forEach(function (b) { b.onclick = function () { var i = +b.dataset.cm; CM.on = false; CM.t = CM_T[i + 1] - 0.1; drawCmp(); cmpRun(); }; });
+    if ('IntersectionObserver' in window) new IntersectionObserver(function (e) { CM.seen = e[e.length - 1].isIntersecting; cmpRun(); }).observe($('cm-fig')); else CM.seen = true;
+    drawCmp(); cmpRun();
+  }
   function initWire() {
+    initCmp();
+    document.querySelectorAll('.stepper').forEach(function (s) {
+      var f = s.querySelectorAll('.fr'), i = 0, a = s.querySelector('.st-prev'), b = s.querySelector('.st-next');
+      var go = function (d) { f[i].hidden = true; i = (i + d + f.length) % f.length; f[i].hidden = false; a.disabled = i === 0; b.textContent = i === f.length - 1 ? 'Start again' : 'Next step'; s.querySelector('.st-n').textContent = (i + 1) + ' / ' + f.length; };
+      a.onclick = function () { go(-1); }; b.onclick = function () { go(1); };
+    });
+    ['ed-n', 'ed-a'].forEach(function (k) { $(k).addEventListener('input', drawEdge); $(k).addEventListener('change', drawEdge); });
+    drawEdge();
     W_IDS.concat('try').forEach(function (k) { $('w-' + k).addEventListener('input', drawWire); $('w-' + k).addEventListener('change', drawWire); });
     drawWire();
   }
 
-  var LESSONS = ['matching', 'common-centroid', 'mirrors', 'mim-vs-mom', 'passives', 'sti', 'lde', 'pcells', 'density', 'antenna', 'guard-rings', 'esd', 'lup-esd', 'perc', 'electromigration', 'self-heating', 'miller-cap', 'clock-routing', 'pll', 'ring-vco', 'serdes', 'serdes-tx', 'serdes-rx', 'lvs', 'interview'];
+  var LESSONS = ['fab-wafer', 'fab-litho', 'fab-etch', 'fab-doping', 'fab-cmos', 'fab-metal', 'fab-finfet', 'matching', 'common-centroid', 'mirrors', 'mim-vs-mom', 'passives', 'sti', 'lde', 'pcells', 'density', 'antenna', 'guard-rings', 'esd', 'lup-esd', 'perc', 'electromigration', 'self-heating', 'miller-cap', 'clock-routing', 'pll', 'ring-vco', 'serdes', 'serdes-tx', 'serdes-rx', 'lvs', 'interview'];
   var VIEWS = ['home', 'builder', 'flashcards', 'about', 'wire', 'practice', 'quiz', 'blocks'].concat(LESSONS);
   function route() {
     var parts = (location.hash || '#home').slice(1).split('/'), h = parts[0];
