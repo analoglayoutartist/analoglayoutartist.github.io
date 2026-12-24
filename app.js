@@ -225,11 +225,37 @@
     ['Where should the bottom plate of a MIM capacitor go in the circuit?', 'Usually to the quieter, lower-impedance node. The bottom plate has the larger parasitic capacitance to the substrate.'],
     ['What do SA and SB describe in LOD?', 'The distances from the gate to the diffusion edge on each side. STI stress depends on them, so matched devices need equal SA and SB.'],
     ['What causes the well proximity effect?', 'Implant ions scatter off the edge of the resist and raise the doping near the well edge. That shifts Vt for devices close to the edge.'],
-    ['Why do end dummies help with both LOD and WPE?', 'They move the real devices away from the diffusion end and the well edge, so every real device sees the same stress and doping.'],
+    ['Why do end dummies help with both LOD and WPE?', 'They move the real devices away from the diffusion end and the well edge. WPE reaches further than LOD, so one dummy may not be enough: check the well distance too.'],
     ['Why avoid antenna diodes on high-speed nets?', 'The diode adds capacitance to the net. A jumper to a higher metal fixes the ratio without that load.'],
     ['What does the Blech effect say about electromigration?', 'Very short wires, below a critical length for a given current density, tolerate more current, so shortening a wire can fix a violation.'],
     ['What is the Miller effect on a layout parasitic?', 'A capacitor between an amplifier\'s input and output looks larger by about (1 + gain) from the input, so it hurts bandwidth. Keep gate and drain nets apart.'],
-    ['Why does self-heating matter for layout?', 'Heat in a thin fin escapes mostly through the contacts and lowest metals. Those wires run hot, so avoid minimum width there and keep margin in electromigration checks.']
+    ['Why does self-heating matter for layout?', 'Heat in a thin fin escapes mostly through the contacts and lowest metals. Those wires run hot, so avoid minimum width there and keep margin in electromigration checks.'],
+    ['What is the difference between a majority-carrier and a minority-carrier guard ring?', 'A majority-carrier ring (P+ in P-substrate, to ground) lowers local resistance. A minority-carrier ring (N-well in P-substrate, to the supply) collects stray electrons before they reach another device.'],
+    ['Where should an antenna jumper be placed?', 'Close to the gate, so only a short piece of the lower metal is attached to the gate while that layer is processed.'],
+    ['What is the difference between HBM and CDM?', 'HBM models a charged person touching a pin: about 1.3 A at 2 kV for 100 to 200 ns. CDM models the chip itself discharging through a pin: often several amps for about 1 ns, and it tends to break gate oxides.'],
+    ['Why does bus resistance matter in ESD layout?', 'ESD current is over an amp, so each ohm in the path adds more than a volt at the pad. That voltage appears across the gate being protected.'],
+    ['What is the ESD design window?', 'The range between the highest normal supply voltage and the voltage that damages the circuit. The protection must turn on and clamp inside it.'],
+    ['Why put a clamp beside a gate that is driven from another supply domain?', 'During a CDM event the two grounds can differ by several volts for a moment, and that difference lands on the gate oxide. A local clamp limits it.'],
+    ['In a current mirror, which net needs the lowest resistance: gate or source?', 'The source. It carries all the current, and any drop subtracts from VGS. The gate carries almost no DC current.'],
+    ['Why send a bias current across the chip and not a gate voltage?', 'Grounds differ from place to place, and that difference adds to VGS. A current stays the same along the wire.'],
+    ['Two layouts have the same metal area density. Can one still fail DRC?', 'Yes, on edge (perimeter) density or on gradient. Many narrow lines have far more edge than one wide block of the same area.'],
+    ['What are dishing and erosion?', 'Both come from CMP. Dishing is copper in a wide line polished below the oxide. Erosion is a dense area where copper and oxide both wear down.'],
+    ['How does an RC-triggered power clamp tell ESD from power-up?', 'By speed. In a nanosecond ESD edge the capacitor has not charged, so the driver turns the BigFET on. In a slow power-up the RC node follows VDD and the BigFET stays off.'],
+    ['What does secondary ESD protection do?', 'A series resistor and a small clamp beside the gate limit the voltage the gate sees, after the primary stage at the pad has taken most of the current.'],
+    ['Why can an SCR used for ESD cause latch-up?', 'If its holding voltage is below the supply, a noise spike can trigger it in operation and the supply keeps it on.'],
+    ['What is the difference between P2P and CD checks?', 'P2P measures the resistance between two points of an ESD path. CD checks that every segment and via can carry the current. A short narrow neck can pass P2P and fail CD.'],
+    ['What does LDL mean in PERC?', 'Logic-driven layout. It uses circuit information, such as net voltage or pad connection, to decide which geometric rule applies.'],
+    ['Why interleave the stages of a ring oscillator?', 'Placed in order, the last output needs a long wire back to the first input. Interleaving keeps all the wires similar, so every stage has the same load.'],
+    ['What is an LVS stamping conflict?', 'Two different nets are connected by taps to the same well or substrate. LVS picks one and reports the others as rejected.'],
+    ['What is the difference between an hcell and a black box in LVS?', 'An hcell pair is compared as its own block, contents included. A black box is compared at its pins only, so errors inside it are not reported.'],
+    ['When does widening a clock wire make it slower?', 'When the driver resistance dominates. Extra area capacitance then costs more than the lower wire resistance gains.'],
+    ['How does the best width of an RC-limited wire change with length?', 'Slowly, at most with the square root of length. Four times the length needs up to twice the width.'],
+    ['Why add your own metal after excluding automatic fill near a clock?', 'The excluded strip can fail minimum density. Your own symmetric, grounded metal meets density and loads both sides equally.'],
+    ['In a half-rate transmitter, what does a duty-cycle error do?', 'It makes alternate bits longer and shorter, so it turns directly into jitter at the output.'],
+    ['How do you get matched clocks out of a 2 x 2 ring?', 'Buffer each stage, bring all outputs to the centre over equal wires, buffer again, and leave as one bundle.'],
+    ['What are the five blocks of a charge-pump PLL?', 'Phase-frequency detector, charge pump, loop filter, VCO and divider.'],
+    ['What causes reference spurs in a PLL?', 'A correction that repeats every reference cycle, from UP/DN current mismatch, leakage on the control node, or coupling into it.'],
+    ['Which ground should a PLL loop filter use?', 'The same reference as the VCO control input. Any difference between the two acts as control voltage noise.']
   ];
   var deck = { i: 0, back: false, order: CARDS.map(function (_, k) { return k; }) };
 
@@ -261,22 +287,81 @@
 
   /* ---------- routing ---------- */
 
-  var LESSONS = ['mim-vs-mom', 'matching', 'common-centroid', 'guard-rings', 'lde', 'antenna', 'electromigration', 'self-heating', 'miller-cap'];
-  var VIEWS = ['home', 'builder', 'flashcards', 'about'].concat(LESSONS);
+  // Clock wire calculator. Units: ohm, fF, um; ohm*fF = 1e-3 ps.
+  function wireAt(p, w) {
+    var r = p.rs * p.len / w, edge = p.cf + 2 * p.cc * p.nb / p.sp, c = p.len * (p.ca * w + edge);
+    var drv = 0.69 * p.rd * (c + p.cl) / 1000, res = r * (0.38 * c + 0.69 * p.cl) / 1000;
+    return { r: r, c: c, drv: drv, res: res, t: drv + res, tr: (2.2 * p.rd * (c + p.cl) + r * (0.9 * c + 2.2 * p.cl)) / 1000 };
+  }
+  function wireBest(p) {
+    var edge = p.cf + 2 * p.cc * p.nb / p.sp;
+    var raw = Math.sqrt(p.rs * (0.38 * p.len * edge + 0.69 * p.cl) / (0.69 * p.rd * p.ca));
+    var best = Math.min(p.max, Math.max(p.min, raw)), lim = 1.05 * wireAt(p, best).t, lo = p.min, hi = best, i, m;
+    if (wireAt(p, lo).t <= lim) hi = lo;
+    else for (i = 0; i < 50; i++) { m = (lo + hi) / 2; if (wireAt(p, m).t <= lim) hi = m; else lo = m; }
+    return { raw: raw, best: best, pick: hi };
+  }
+  if (typeof window !== 'undefined') window.WireLogic = { at: wireAt, best: wireBest };
+  var W_IDS = ['rs', 'len', 'freq', 'rd', 'cl', 'ca', 'cf', 'cc', 'sp', 'nb', 'min', 'max'];
+  function wfmt(x) { return x >= 100 ? x.toFixed(0) : x >= 10 ? x.toFixed(1) : x >= 0.1 ? x.toFixed(2) : x.toFixed(3); }
+  function drawWire() {
+    var p = {}, bad = false;
+    W_IDS.forEach(function (k) { p[k] = parseFloat($('w-' + k).value); if (!isFinite(p[k]) || p[k] < 0 || (['cl', 'cf', 'cc'].indexOf(k) < 0 && p[k] === 0)) bad = true; });
+    if (bad || p.max <= p.min) {
+      ['pick', 'best', 'r', 'c', 't', 'tr'].forEach(function (k) { $('w-' + k).textContent = '–'; });
+      $('w-svg').innerHTML = ''; $('w-tryv').textContent = '';
+      $('w-msg').textContent = bad ? 'Enter a value above zero in every field. Load, fringe and coupling may be zero.' : 'The maximum width must be larger than the minimum.';
+      return;
+    }
+    var o = wireBest(p), at = wireAt(p, o.pick), w = p.min * Math.pow(p.max / p.min, $('w-try').value / 100), x = wireAt(p, w);
+    var pct = at.tr / (1000 / p.freq) * 100, msg;
+    $('w-pick').textContent = wfmt(o.pick) + ' µm'; $('w-best').textContent = wfmt(o.best) + ' µm';
+    if (o.raw > p.max) msg = 'The wire resistance is the limit, even at your maximum width. Use a thicker metal, a shorter route or a repeater.';
+    else if (at.r < p.rd / 5) msg = 'The driver is the limit. More width would only add capacitance. Increase spacing or use a stronger driver.';
+    else msg = 'Wire and driver both matter here. Widen up to the suggested width, then increase spacing.';
+    msg += ' At the suggested width the rise time is ' + pct.toFixed(0) + '% of the clock period' + (pct <= 20 ? ', within the 20% guide.' : ', above the 20% guide' + (pct > 40 ? '. The clock may not reach full swing, so split the route with repeaters.' : ', so consider a repeater or a stronger driver.'));
+    $('w-msg').textContent = msg;
+    $('w-tryv').textContent = wfmt(w) + ' µm';
+    $('w-r').textContent = wfmt(x.r) + ' Ω'; $('w-c').textContent = wfmt(x.c) + ' fF'; $('w-t').textContent = wfmt(x.t) + ' ps';
+    $('w-tr').textContent = wfmt(x.tr) + ' ps';
+    var X0 = 40, X1 = 308, Y0 = 164, Y1 = 14, n = 60, i, q, pts = [], top = 0;
+    for (i = 0; i <= n; i++) { q = p.min * Math.pow(p.max / p.min, i / n); pts.push([q, wireAt(p, q)]); }
+    top = Math.min(Math.max(pts[0][1].t, pts[n][1].t), 4 * wireAt(p, o.best).t) * 1.05;
+    var px = function (v) { return X0 + (X1 - X0) * Math.log(v / p.min) / Math.log(p.max / p.min); };
+    var py = function (v) { return Y0 - (Y0 - Y1) * Math.min(v, top) / top; };
+    var line = function (k, col, wd) { return '<polyline points="' + pts.map(function (a) { return px(a[0]).toFixed(1) + ',' + py(a[1][k]).toFixed(1); }).join(' ') + '" style="fill:none;stroke:var(--' + col + ');stroke-width:' + wd + '"/>'; };
+    var tx = function (a, b, s, an) { return '<text x="' + a + '" y="' + b + '" text-anchor="' + (an || 'middle') + '" style="fill:var(--muted);font:500 10px var(--mono)">' + s + '</text>'; };
+    var s = '<path d="M' + X0 + ' ' + Y1 + 'V' + Y0 + 'H' + X1 + '" style="fill:none;stroke:var(--line);stroke-width:1.5"/>';
+    s += '<rect x="' + px(o.pick) + '" y="' + Y1 + '" width="' + Math.max(2, px(o.best) - px(o.pick)) + '" height="' + (Y0 - Y1) + '" style="fill:var(--diff);fill-opacity:.2"/>';
+    s += line('drv', 'a', 1.8) + line('res', 'b', 1.8) + line('t', 'ink', 2.6);
+    s += '<circle cx="' + px(w) + '" cy="' + py(x.t) + '" r="5" style="fill:var(--panel);stroke:var(--ink);stroke-width:2.5"/>';
+    s += tx(X0, 178, wfmt(p.min)) + tx(X1, 178, wfmt(p.max), 'end') + tx(px(Math.sqrt(p.min * p.max)), 178, wfmt(Math.sqrt(p.min * p.max))) + tx((X0 + X1) / 2, 194, 'width (µm), green: suggested to best') + tx(X0 - 4, Y1 + 8, wfmt(top), 'end') + tx(X0 - 4, Y0, '0', 'end') + tx(X0 - 4, 90, 'ps', 'end');
+    $('w-svg').innerHTML = s;
+  }
+  function initWire() {
+    W_IDS.concat('try').forEach(function (k) { $('w-' + k).addEventListener('input', drawWire); $('w-' + k).addEventListener('change', drawWire); });
+    drawWire();
+  }
+
+  var LESSONS = ['matching', 'common-centroid', 'mirrors', 'mim-vs-mom', 'passives', 'sti', 'lde', 'pcells', 'density', 'antenna', 'guard-rings', 'esd', 'lup-esd', 'perc', 'electromigration', 'self-heating', 'miller-cap', 'clock-routing', 'pll', 'ring-vco', 'serdes', 'serdes-tx', 'serdes-rx', 'lvs', 'interview'];
+  var VIEWS = ['home', 'builder', 'flashcards', 'about', 'wire', 'practice', 'quiz', 'blocks'].concat(LESSONS);
   function route() {
-    var h = (location.hash || '#home').slice(1);
+    var parts = (location.hash || '#home').slice(1).split('/'), h = parts[0];
     if (VIEWS.indexOf(h) < 0) h = 'home';
     document.querySelectorAll('[data-view]').forEach(function (s) { s.hidden = s.dataset.view !== h; });
     document.querySelectorAll('[data-nav]').forEach(function (a) {
-      var on = a.dataset.nav === h || (a.dataset.nav === 'home' && LESSONS.indexOf(h) >= 0);
+      var tool = ['builder', 'blocks', 'wire', 'flashcards', 'interview'].indexOf(h) >= 0;
+      var on = a.dataset.nav === h || (a.dataset.nav === 'practice' && tool) || (a.dataset.nav === 'home' && !tool && LESSONS.indexOf(h) >= 0);
       a.setAttribute('aria-current', on ? 'page' : 'false');
     });
     window.scrollTo(0, 0);
     if (h === 'builder') drawBuilder();
+    if (h === 'quiz') window.openQuiz(parts[1]);
+    if (h === 'blocks') window.openBlocks(parts[1]);
   }
 
   document.addEventListener('DOMContentLoaded', function () {
-    initHero(); initBuilder(); initDeck();
+    initHero(); initBuilder(); initDeck(); initWire();
     window.addEventListener('hashchange', route);
     route();
   });
